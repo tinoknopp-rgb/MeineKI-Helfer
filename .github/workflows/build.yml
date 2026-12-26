@@ -5,14 +5,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-env:
-  KS: ${{ secrets.KEYSTORE_B64 }}
-  KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
-  KEY_ALIAS: tino
-  UT: ${{ secrets.UPDATE_TOKEN }}
-  FEEDBACK_TOKEN: ${{ secrets.FEEDBACK_TOKEN }}
-  # Kein Konto fest im Code: Besitzer dieses Repos + /MeineKI-Helfer-Updates
-  APP_REPO: ${{ github.repository_owner }}/MeineKI-Helfer-Updates
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -25,27 +17,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
-      - name: Signatur-Schlüssel aus Secret
-        run: |
-          if [ -n "$KS" ]; then echo "$KS" | base64 -d > "$RUNNER_TEMP/key.jks"; echo "KEYSTORE_FILE=$RUNNER_TEMP/key.jks" >> $GITHUB_ENV; fi
       - name: Versionsnummer
         run: echo "VC=$GITHUB_RUN_NUMBER" >> $GITHUB_ENV
       - name: Tests + APK
-        run: gradle testDebugUnitTest assembleRelease --no-daemon --stacktrace && cp app/build/outputs/apk/release/app-release.apk MeineKI-Helfer.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: MeineKI-Helfer-APK
-          path: MeineKI-Helfer.apk
-      - name: Neue Version im Update-Repo
-        if: github.ref == 'refs/heads/main' && env.UT != ''
-        uses: softprops/action-gh-release@v2
-        with:
-          repository: ${{ env.APP_REPO }}
-          token: ${{ secrets.UPDATE_TOKEN }}
-          tag_name: v1.${{ env.VC }}
-          name: MeineKI-Helfer 1.${{ env.VC }}
-          body: |
-            📱 Android: MeineKI-Helfer.apk
-            Fester Link (immer neueste Version): …/releases/latest/download/MeineKI-Helfer.apk
-          files: MeineKI-Helfer.apk
-          make_latest: true
+        run: |
+          gradle testDebugUnitTest assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk MeineKI-Helfer.apk
+      - name: Release "neueste" im eigenen Repo
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete "v1.${VC}" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "v1.${VC}" MeineKI-Helfer.apk \
+            --title "MeineKI-Helfer 1.${VC}" \
+            --notes "Fester Link (immer neueste): …/releases/latest/download/MeineKI-Helfer.apk" \
+            --latest

@@ -1,7 +1,6 @@
 plugins { id("com.android.application") }
 
 val vc = (System.getenv("VC") ?: "1").toInt()
-val ks = System.getenv("KEYSTORE_FILE")
 
 android {
     // Für IzzyOnDroid/F-Droid: keinen verschlüsselten Google-Abhängigkeitsblock in die APK schreiben
@@ -14,25 +13,24 @@ android {
         targetSdk = 35
         versionCode = vc
         versionName = "1.$vc"
-        // Kein Konto fest im Code: kommt aus dem Build (Besitzer/MeineKI-Helfer-Updates)
-        buildConfigField("String", "APP_REPO", "\"${System.getenv("APP_REPO") ?: ""}\"")
-        buildConfigField("String", "FEEDBACK_TOKEN", "\"${System.getenv("FEEDBACK_TOKEN") ?: ""}\"")
+        // Update- und Feedback-Ziel = dieses Repo (öffentlich)
+        buildConfigField("String", "APP_REPO", "\"tinoknopp-rgb/MeineKI-Helfer\"")
+        buildConfigField("String", "FEEDBACK_TOKEN", "\"\"")
     }
     buildFeatures { buildConfig = true }
+    // Signatur mit mitgeliefertem Schlüssel (Wegwerf-Key, wie bei MeinTV) – kein Secret nötig
     signingConfigs {
         create("fest") {
-            if (ks != null) {
-                storeFile = file(ks)
-                storePassword = System.getenv("KEYSTORE_PASS")
-                keyAlias = System.getenv("KEY_ALIAS") ?: "tino"
-                keyPassword = System.getenv("KEYSTORE_PASS")
-            }
+            storeFile = rootProject.file("meinekihelfer.keystore")
+            storePassword = "meinekihelfer"
+            keyAlias = "tino"
+            keyPassword = "meinekihelfer"
         }
     }
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = if (ks != null) signingConfigs.getByName("fest") else signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("fest")
         }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
