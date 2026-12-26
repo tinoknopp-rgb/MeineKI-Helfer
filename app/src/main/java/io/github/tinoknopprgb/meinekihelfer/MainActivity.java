@@ -27,13 +27,42 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        // ===== Hier kommt die eigentliche App hin (Claude ersetzt diesen Teil) =====
+        // Ab Android 13 Benachrichtigungs-Erlaubnis holen (für den Vordergrund-Dienst)
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7);
+        }
+        HelferService.starten(this);
+
         LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(48, 64, 48, 48);
-        TextView t = new TextView(this); t.setText("MeineKI-Helfer"); t.setTextSize(28);
-        TextView d = new TextView(this); d.setText("MeineKI-Helfer\n\nVersion " + BuildConfig.VERSION_NAME + " – Menü oben rechts: Update, Bewerten, Fehler melden."); d.setTextSize(16);
+        TextView t = new TextView(this); t.setText("Meine-KI-Helfer"); t.setTextSize(28);
+        TextView d = new TextView(this);
+        d.setText("Läuft im Hintergrund auf Port " + HelferService.PORT
+            + ".\nIn „Meine KI" + "“ unter 🤝 Helfer diese Adresse eintragen:\n\n" + adressen()
+            + "\n\nVersion " + BuildConfig.VERSION_NAME + " – Menü oben rechts: Update, Bewerten, Fehler melden.");
+        d.setTextSize(16); d.setPadding(0, 32, 0, 0);
         l.addView(t); l.addView(d);
         setContentView(l);
         checkUpdate(false);
+    }
+
+    /** Alle IPv4-Adressen dieses Geräts, je :Port. */
+    private String adressen() {
+        StringBuilder s = new StringBuilder();
+        try {
+            java.util.Enumeration<java.net.NetworkInterface> ifs = java.net.NetworkInterface.getNetworkInterfaces();
+            while (ifs.hasMoreElements()) {
+                java.net.NetworkInterface ni = ifs.nextElement();
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                java.util.Enumeration<java.net.InetAddress> as = ni.getInetAddresses();
+                while (as.hasMoreElements()) {
+                    java.net.InetAddress a = as.nextElement();
+                    if (a instanceof java.net.Inet4Address)
+                        s.append("http://").append(a.getHostAddress()).append(":").append(HelferService.PORT).append("\n");
+                }
+            }
+        } catch (Exception ignored) {}
+        return s.length() == 0 ? "(keine Netzwerkadresse gefunden)" : s.toString().trim();
     }
 
     @Override public boolean onCreateOptionsMenu(Menu m) {
